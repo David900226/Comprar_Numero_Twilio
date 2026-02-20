@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guía – Número Telefónico con Twilio + VAPI</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161921;
+    --card: #1c2030;
+    --border: #262d3f;
+    --accent: #f97316;
+    --accent2: #fbbf24;
+    --warn: #38e8c5;
+    --text: #e2e8f0;
+    --muted: #6b7a99;
+    --done: #34d399;
+    --radius: 14px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  header {
+    position: relative;
+    padding: 60px 24px 40px;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  header::before {
+    content: '';
+    position: absolute;
+    top: -80px; left: 50%; transform: translateX(-50%);
+    width: 600px; height: 300px;
+    background: radial-gradient(ellipse, rgba(249,115,22,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .badge {
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid rgba(249,115,22,0.35);
+    padding: 4px 14px;
+    border-radius: 100px;
+    margin-bottom: 20px;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, #fff 0%, #fb923c 50%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 12px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-weight: 300;
+    max-width: 520px;
+    margin: 0 auto 36px;
+  }
+
+  .progress-wrap {
+    max-width: 700px;
+    margin: 0 auto 16px;
+    padding: 0 24px;
+  }
+
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 13px;
+  }
+
+  .progress-label { font-family: 'DM Mono', monospace; color: var(--muted); }
+  .progress-pct { font-family: 'Syne', sans-serif; font-weight: 700; color: var(--accent2); }
+
+  .progress-bar-bg {
+    height: 6px;
+    background: var(--border);
+    border-radius: 100px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 100px;
+    transition: width 0.5s cubic-bezier(.4,0,.2,1);
+    width: 0%;
+  }
+
+  main {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .phase {
+    margin: 40px 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .phase-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .phase h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .phase-line { flex: 1; height: 1px; background: var(--border); }
+
+  .phase-twilio .phase-dot { background: #f97316; }
+  .phase-numero .phase-dot { background: #fbbf24; }
+  .phase-vapi .phase-dot { background: #38e8c5; }
+  .phase-recarga .phase-dot { background: #fb7185; }
+
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .step-card.completed {
+    border-color: rgba(52,211,153,0.35);
+    background: rgba(52,211,153,0.04);
+  }
+
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+  }
+
+  .step-header:hover { background: rgba(255,255,255,0.02); }
+
+  .check-box {
+    width: 22px; height: 22px;
+    border: 2px solid var(--border);
+    border-radius: 6px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.25s;
+    cursor: pointer;
+  }
+
+  .check-box.checked { background: var(--done); border-color: var(--done); }
+  .check-box svg { display: none; }
+  .check-box.checked svg { display: block; }
+
+  .step-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    flex-shrink: 0;
+    min-width: 28px;
+  }
+
+  .step-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    flex: 1;
+    transition: color 0.3s;
+  }
+
+  .completed .step-title { color: var(--done); }
+
+  .chevron {
+    color: var(--muted);
+    flex-shrink: 0;
+    transition: transform 0.3s;
+  }
+
+  .step-card.open .chevron { transform: rotate(180deg); }
+
+  .step-body {
+    display: none;
+    padding: 0 20px 20px 64px;
+    animation: fadeIn 0.25s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .step-card.open .step-body { display: block; }
+
+  .step-body p { color: #b0bcd4; font-size: 14px; margin-bottom: 10px; }
+
+  .step-body ul { list-style: none; margin: 10px 0; }
+
+  .step-body ul li {
+    font-size: 14px;
+    color: #b0bcd4;
+    padding: 4px 0 4px 20px;
+    position: relative;
+  }
+
+  .step-body ul li::before {
+    content: '›';
+    position: absolute;
+    left: 4px;
+    color: var(--accent);
+    font-weight: bold;
+  }
+
+  code {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    background: rgba(249,115,22,0.12);
+    color: var(--accent);
+    border: 1px solid rgba(249,115,22,0.2);
+    border-radius: 5px;
+    padding: 2px 7px;
+  }
+
+  .tip {
+    background: rgba(56,232,197,0.08);
+    border: 1px solid rgba(56,232,197,0.25);
+    border-left: 3px solid var(--warn);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+    color: #7acfc4;
+    margin-top: 12px;
+  }
+
+  .tip strong { color: var(--warn); }
+
+  .warn-box {
+    background: rgba(251,113,133,0.08);
+    border: 1px solid rgba(251,113,133,0.3);
+    border-left: 3px solid #fb7185;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+    color: #c4a0a8;
+    margin-top: 12px;
+  }
+
+  .warn-box strong { color: #fb7185; }
+
+  #done-banner {
+    display: none;
+    background: linear-gradient(135deg, rgba(249,115,22,0.12), rgba(251,191,36,0.12));
+    border: 1px solid rgba(249,115,22,0.4);
+    border-radius: var(--radius);
+    padding: 32px 24px;
+    text-align: center;
+    margin-top: 32px;
+    animation: fadeIn 0.5s ease;
+  }
+
+  #done-banner .emoji { font-size: 40px; margin-bottom: 12px; }
+  #done-banner h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent2);
+    margin-bottom: 8px;
+  }
+  #done-banner p { color: var(--muted); font-size: 14px; }
+
+  .reset-btn {
+    display: block;
+    margin: 24px auto 0;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 8px 20px;
+    border-radius: 100px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+
+  .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 100px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">Guía Interactiva · Skool Premium</div>
+  <h1>Número Telefónico<br>con Twilio + VAPI</h1>
+  <p class="subtitle">Compra tu número, recarga saldo y conéctalo a tu agente paso a paso.</p>
+</header>
+
+<div class="progress-wrap">
+  <div class="progress-header">
+    <span class="progress-label">Progreso general</span>
+    <span class="progress-pct" id="pct">0%</span>
+  </div>
+  <div class="progress-bar-bg">
+    <div class="progress-bar-fill" id="bar"></div>
+  </div>
+</div>
+
+<main id="steps-container">
+
+  <!-- ═══ FASE 1: CREAR CUENTA EN TWILIO ═══ -->
+  <div class="phase phase-twilio">
+    <div class="phase-dot"></div>
+    <h2>Fase 1 — Crear cuenta en Twilio</h2>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="step-card" data-id="1">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">01</span>
+      <span class="step-title">Registrarse en Twilio</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <ul>
+        <li>Abre una pestaña nueva → ve a Google → busca <strong>Twilio</strong> → entra al sitio oficial</li>
+        <li>Haz clic en <code>Comience ahora gratis</code></li>
+        <li>Baja un poco e inicia sesión con tu cuenta de <strong>Gmail</strong></li>
+      </ul>
+      <div class="tip"><strong>💡 Tip:</strong> Twilio te asigna un crédito de bienvenida al crear tu cuenta. Puedes hacer las primeras pruebas sin pagar nada de inmediato.</div>
+    </div>
+  </div>
+
+  <div class="step-card" data-id="2">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">02</span>
+      <span class="step-title">Verificar tu número de celular</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <p>Twilio necesita verificar que eres una persona real antes de darte acceso.</p>
+      <ul>
+        <li>Ingresa tu número de celular</li>
+        <li>Elige la opción para recibir un <strong>SMS</strong></li>
+        <li>Espera el mensaje de texto con el código de verificación</li>
+        <li>Copia el código → pégalo en el campo correspondiente → haz clic en <code>Verificar</code></li>
+        <li>Haz clic en <code>Continuar</code></li>
+        <li>Cuando aparezca la opción <code>Continue with trial</code>, selecciónala</li>
+      </ul>
+      <p>Ya deberías ver el <strong>panel principal de Twilio</strong>. ✅</p>
+    </div>
+  </div>
+
+  <!-- ═══ FASE 2: COMPRAR NÚMERO ═══ -->
+  <div class="phase phase-numero">
+    <div class="phase-dot"></div>
+    <h2>Fase 2 — Comprar un número de teléfono</h2>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="step-card" data-id="3">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">03</span>
+      <span class="step-title">Ir al módulo Phone Numbers y buscar un número</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <ul>
+        <li>En el menú lateral ve a <code>Phone Numbers</code> → <code>Manage</code> → <code>Buy a Number</code></li>
+        <li>Twilio mostrará una lista de números disponibles, en su mayoría de <strong>Estados Unidos</strong></li>
+      </ul>
+
+      <div style="background:#0d0f14;border:1px solid #262d3f;border-radius:8px;overflow:hidden;margin:12px 0;">
+        <div style="padding:10px 16px;background:#1c2030;font-family:'DM Mono',monospace;font-size:11px;color:#6b7a99;letter-spacing:1px;text-transform:uppercase;">Comparativa de números</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;font-size:13px;">
+          <div style="padding:12px 16px;border-right:1px solid #262d3f;border-bottom:1px solid #262d3f;">
+            <div style="color:#fbbf24;font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">🇺🇸 Número EE.UU.</div>
+            <div style="color:#b0bcd4;">~$1 / mes<br>Ideal para pruebas<br>Económico y rápido</div>
+          </div>
+          <div style="padding:12px 16px;border-bottom:1px solid #262d3f;">
+            <div style="color:#f97316;font-family:'Syne',sans-serif;font-weight:700;margin-bottom:6px;">🇨🇴 Número local</div>
+            <div style="color:#b0bcd4;">~$14 / mes<br>+ $0.15 / min llamadas<br>Para producción</div>
+          </div>
+          <div style="padding:12px 16px;border-right:1px solid #262d3f;grid-column:1;">
+            <div style="color:#6b7a99;font-size:12px;">Cómo obtenerlo: lista principal</div>
+          </div>
+          <div style="padding:12px 16px;">
+            <div style="color:#6b7a99;font-size:12px;">Cómo obtenerlo: menú <code>Country</code> → busca tu país</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tip"><strong>💡 Estrategia recomendada:</strong> Empieza con un número de EE.UU. para hacer pruebas. Cuando el agente esté funcionando bien, cámbialo a un número local.</div>
+    </div>
+  </div>
+
+  <div class="step-card" data-id="4">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">04</span>
+      <span class="step-title">Confirmar y comprar el número</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <p>Antes de comprar, hay un detalle importante que debes verificar:</p>
+      <ul>
+        <li>Asegúrate de que el número tenga el <strong>ícono del teléfono</strong> 📞 — ese ícono confirma que puede <strong>recibir llamadas</strong></li>
+        <li>Haz clic en <code>Buy</code> → acepta las condiciones → confirma la compra</li>
+        <li>Cierra la ventana de confirmación</li>
+        <li>Ve al menú lateral → <code>Active Numbers</code> para verificar que el número quedó asociado a tu cuenta</li>
+      </ul>
+      <div class="warn-box"><strong>⚠️ Importante:</strong> Sin el ícono del teléfono, el número NO puede recibir llamadas y tu agente no funcionará.</div>
+    </div>
+  </div>
+
+  <!-- ═══ FASE 3: VINCULAR A VAPI ═══ -->
+  <div class="phase phase-vapi">
+    <div class="phase-dot"></div>
+    <h2>Fase 3 — Vincular el número a VAPI</h2>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="step-card" data-id="5">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">05</span>
+      <span class="step-title">Obtener los datos de conexión desde Twilio</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <p>Para conectar Twilio con VAPI necesitas <strong>3 datos clave</strong>. Los encuentras así:</p>
+      <ul>
+        <li>En Twilio → menú lateral → <code>Account Dashboard</code></li>
+        <li>Baja un poco y ubica estos tres datos:</li>
+      </ul>
+
+      <div style="background:#0d0f14;border:1px solid #262d3f;border-radius:8px;overflow:hidden;margin:10px 0;">
+        <div style="display:grid;grid-template-columns:140px 1fr;font-size:13px;">
+          <div style="padding:10px 14px;background:#1c2030;color:#6b7a99;border-bottom:1px solid #262d3f;">📞 Número</div>
+          <div style="padding:10px 14px;color:#e2e8f0;border-bottom:1px solid #262d3f;">El número de teléfono que compraste (con código de país)</div>
+          <div style="padding:10px 14px;background:#1c2030;color:#6b7a99;border-bottom:1px solid #262d3f;">🔑 Account SID</div>
+          <div style="padding:10px 14px;color:#e2e8f0;border-bottom:1px solid #262d3f;">Identificador único de tu cuenta Twilio</div>
+          <div style="padding:10px 14px;background:#1c2030;color:#6b7a99;">🔐 Auth Token</div>
+          <div style="padding:10px 14px;color:#e2e8f0;">Clave secreta de autenticación (trátala como una contraseña)</div>
+        </div>
+      </div>
+      <div class="tip"><strong>💡 Tip:</strong> Mantén esta pestaña de Twilio abierta — vas a necesitar copiar estos datos uno a uno en el siguiente paso.</div>
+    </div>
+  </div>
+
+  <div class="step-card" data-id="6">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">06</span>
+      <span class="step-title">Importar el número desde Twilio en VAPI</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <ul>
+        <li>Abre <strong>VAPI</strong> → ve a la sección <code>Phone Numbers</code></li>
+        <li>Haz clic en <code>Create Phone Number</code></li>
+        <li>Selecciona <code>Import from Twilio</code></li>
+        <li>Completa los campos con los datos de Twilio, uno a uno:</li>
+      </ul>
+
+      <div style="background:#0d0f14;border:1px solid #262d3f;border-radius:8px;overflow:hidden;margin:10px 0;">
+        <div style="display:grid;grid-template-columns:140px 1fr;font-size:13px;">
+          <div style="padding:10px 14px;background:#1c2030;color:#6b7a99;border-bottom:1px solid #262d3f;">Número</div>
+          <div style="padding:10px 14px;color:#b0bcd4;border-bottom:1px solid #262d3f;">Copia el número desde Twilio → pégalo aquí</div>
+          <div style="padding:10px 14px;background:#1c2030;color:#6b7a99;border-bottom:1px solid #262d3f;">SID</div>
+          <div style="padding:10px 14px;color:#b0bcd4;border-bottom:1px solid #262d3f;">Copia el Account SID desde Twilio → pégalo aquí</div>
+          <div style="padding:10px 14px;background:#1c2030;color:#6b7a99;border-bottom:1px solid #262d3f;">Auth Token</div>
+          <div style="padding:10px 14px;color:#b0bcd4;border-bottom:1px solid #262d3f;">Copia el Auth Token desde Twilio → pégalo aquí</div>
+          <div style="padding:10px 14px;background:#1c2030;color:#6b7a99;">Nombre</div>
+          <div style="padding:10px 14px;color:#b0bcd4;">Escribe el nombre de la persona o negocio asociado al número</div>
+        </div>
+      </div>
+
+      <ul>
+        <li>Haz clic en <code>Import from Twilio</code> para confirmar</li>
+        <li>El número ya aparecerá en tu panel de VAPI ✅</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="step-card" data-id="7">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">07</span>
+      <span class="step-title">Asignar el agente al número y guardar</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <p>Ahora le decimos a VAPI qué agente debe atender las llamadas que lleguen a este número:</p>
+      <ul>
+        <li>Dentro del número recién importado, baja hasta <code>Inbound Settings</code></li>
+        <li>Selecciona el <strong>agente de voz</strong> que configuraste en la guía anterior</li>
+        <li>Haz clic en <code>Save</code></li>
+      </ul>
+      <div class="tip"><strong>✅ Listo:</strong> Desde ahora, cualquier persona que llame a ese número será atendida por tu agente automáticamente.</div>
+    </div>
+  </div>
+
+  <!-- ═══ FASE 4: PRUEBA Y MODO TRIAL ═══ -->
+  <div class="phase phase-numero">
+    <div class="phase-dot"></div>
+    <h2>Fase 4 — Hacer la primera llamada de prueba</h2>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="step-card" data-id="8">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">08</span>
+      <span class="step-title">Llamar al número y entender el modo prueba</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <ul>
+        <li>Actualiza la página en <strong>VAPI</strong></li>
+        <li>Llama al número de Estados Unidos desde tu celular</li>
+        <li>Escucharás un <strong>mensaje de audio de la operadora</strong> — es normal, es porque la cuenta está en modo prueba</li>
+        <li>Oprime <strong>cualquier tecla</strong> del teclado para que la llamada se transfiera a tu agente</li>
+      </ul>
+      <div class="warn-box"><strong>ℹ️ Modo prueba:</strong> El mensaje de la operadora aparece solo mientras tu cuenta esté en modo trial. En cuanto recargues saldo en Twilio, ese mensaje desaparece y tus clientes escucharán directamente a tu agente.</div>
+    </div>
+  </div>
+
+  <!-- ═══ FASE 5: RECARGAR SALDO ═══ -->
+  <div class="phase phase-recarga">
+    <div class="phase-dot"></div>
+    <h2>Fase 5 — Recargar saldo en Twilio</h2>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="step-card" data-id="9">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">09</span>
+      <span class="step-title">Verificar tu cuenta y agregar tarjeta de crédito</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <p>Para salir del modo prueba necesitas completar el proceso de verificación y facturación. <strong>Solo se hace una vez.</strong></p>
+      <ul>
+        <li>En Twilio → esquina superior derecha → <code>Admin</code> → <code>Account Billing</code></li>
+        <li>Haz clic en <code>Upgrade Account</code> → <code>Get Started</code></li>
+        <li>Si aparece <code>Resume Setup</code>, selecciona esa opción para continuar</li>
+        <li>Twilio te guiará paso a paso para completar la verificación</li>
+      </ul>
+
+      <div style="background:#0d0f14;border:1px solid #262d3f;border-radius:8px;padding:14px 16px;margin:12px 0;">
+        <p style="font-family:'Syne',sans-serif;font-size:12px;color:#6b7a99;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;">Ten a la mano:</p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:#b0bcd4;"><span style="font-size:18px;">🪪</span> Documento de identidad</div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:#b0bcd4;"><span style="font-size:18px;">👤</span> Datos personales</div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:#b0bcd4;"><span style="font-size:18px;">💳</span> Tarjeta de crédito</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step-card" data-id="10">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">10</span>
+      <span class="step-title">Recargar saldo y salir del modo prueba</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <ul>
+        <li>Una vez tu tarjeta esté integrada, vuelve al panel principal de Twilio</li>
+        <li>Ve a <code>Admin</code> → <code>Account Billing</code></li>
+        <li>Haz clic en <code>Add More Funds</code></li>
+        <li>Twilio pide un mínimo de <strong>$20 USD</strong> → ingresa ese monto</li>
+        <li>Selecciona tu tarjeta de crédito como método de pago</li>
+        <li>Haz clic en <code>Confirm Payment</code></li>
+      </ul>
+      <div class="tip"><strong>✅ ¡Listo!</strong> El saldo queda cargado y tu cuenta sale del modo prueba. Tus clientes ya no escucharán el mensaje de la operadora y serán atendidos directamente por tu agente.</div>
+    </div>
+  </div>
+
+
+  <!-- ═══ FASE 6: NÚMERO LOCAL ═══ -->
+  <div class="phase phase-twilio">
+    <div class="phase-dot"></div>
+    <h2>Fase 6 — Comprar un número local (tu país)</h2>
+    <div class="phase-line"></div>
+  </div>
+
+  <div class="step-card" data-id="11">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">11</span>
+      <span class="step-title">Buscar el número local en Twilio</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <p>El proceso es exactamente igual al de comprar un número de EE.UU., pero seleccionando tu país.</p>
+      <ul>
+        <li>En Twilio → menú lateral → <code>Phone Numbers</code> → <code>Manage</code> → <code>Buy a Number</code></li>
+        <li>En el filtro de país, selecciona <strong>tu país</strong> (ej: Colombia)</li>
+        <li>Aparecerá una lista de números disponibles</li>
+        <li>Antes de comprar, verifica que el número tenga el <strong>ícono del teléfono</strong> 📞 — sin ese ícono no puede recibir llamadas</li>
+        <li>Selecciona el número que quieras → haz clic en <code>Buy</code> → haz clic en <code>Next</code></li>
+      </ul>
+      <div class="warn-box"><strong>⚠️ Costo aproximado Colombia:</strong> ~$14 USD/mes + ~$0.15 USD por minuto en llamadas entrantes.</div>
+    </div>
+  </div>
+
+  <div class="step-card" data-id="12">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">12</span>
+      <span class="step-title">Elegir tipo de uso: Individual (no Business)</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <p>Twilio te preguntará si el número es para negocio o uso individual.</p>
+      <ul>
+        <li>Selecciona <strong>Individual</strong> (no Business)</li>
+        <li>Haz clic en <code>Next</code></li>
+      </ul>
+      <div class="warn-box"><strong>⚠️ No elijas Business:</strong> La opción de negocio pide documentos empresariales y complica el proceso innecesariamente. <strong>Individual funciona perfectamente</strong> aunque el número sea para un local comercial o restaurante.</div>
+    </div>
+  </div>
+
+  <div class="step-card" data-id="13">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">13</span>
+      <span class="step-title">Crear el paquete regulatorio</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <p>Para números locales, Twilio necesita verificar tu identidad. Este proceso toma <strong>menos de 5 minutos</strong> y solo se hace una vez.</p>
+      <ul>
+        <li>Haz clic en <code>Create Regulatory Bundle</code> → te llevará a una nueva página</li>
+        <li><strong>Paso 1:</strong> Selecciona tu país y tipo de número → <code>Local</code> → clic en <code>Next</code></li>
+        <li><strong>Paso 2:</strong> Tipo de usuario → selecciona <code>Consumer</code> (consumidor directo) → uso del número → <code>Individual</code> → clic en <code>Next</code></li>
+        <li><strong>Paso 3:</strong> Ingresa tu nombre y apellido → clic en <code>Next</code></li>
+        <li><strong>Paso 4:</strong> Ingresa tu dirección completa:</li>
+      </ul>
+
+      <div style="background:#0d0f14;border:1px solid #262d3f;border-radius:8px;overflow:hidden;margin:10px 0;">
+        <div style="display:grid;grid-template-columns:160px 1fr;font-size:13px;">
+          <div style="padding:8px 14px;background:#1c2030;color:#6b7a99;border-bottom:1px solid #262d3f;">Barrio / Localidad</div>
+          <div style="padding:8px 14px;color:#b0bcd4;border-bottom:1px solid #262d3f;">Tu barrio o localidad</div>
+          <div style="padding:8px 14px;background:#1c2030;color:#6b7a99;border-bottom:1px solid #262d3f;">Ciudad</div>
+          <div style="padding:8px 14px;color:#b0bcd4;border-bottom:1px solid #262d3f;">Tu ciudad</div>
+          <div style="padding:8px 14px;background:#1c2030;color:#6b7a99;border-bottom:1px solid #262d3f;">Provincia / Departamento</div>
+          <div style="padding:8px 14px;color:#b0bcd4;border-bottom:1px solid #262d3f;">Tu departamento o estado</div>
+          <div style="padding:8px 14px;background:#1c2030;color:#6b7a99;border-bottom:1px solid #262d3f;">País</div>
+          <div style="padding:8px 14px;color:#b0bcd4;border-bottom:1px solid #262d3f;">Tu país</div>
+          <div style="padding:8px 14px;background:#1c2030;color:#6b7a99;">Código postal</div>
+          <div style="padding:8px 14px;color:#b0bcd4;">Tu código postal</div>
+        </div>
+      </div>
+
+      <ul>
+        <li><strong>Paso 5 — Documento de identidad:</strong> Sube tu cédula o documento de ciudadanía</li>
+        <li><strong>Paso 6 — Comprobante de dirección:</strong> Sube uno de estos documentos:</li>
+      </ul>
+
+      <div style="background:#0d0f14;border:1px solid #262d3f;border-radius:8px;padding:12px 16px;margin:10px 0;font-size:13px;color:#b0bcd4;">
+        📄 Recibo de servicios públicos (agua, luz, gas)<br>
+        📄 Contrato de arrendamiento<br>
+        📄 Escritura o documento de propiedad
+      </div>
+
+      <ul>
+        <li><strong>Último paso:</strong> Deja el campo de URL vacío (es opcional) → marca el check de confirmación → haz clic en <code>Submit</code></li>
+      </ul>
+      <div class="tip"><strong>⏱ Tiempo de aprobación:</strong> Twilio dice hasta 7 días, pero en la práctica suele resolverse en <strong>menos de 24 horas</strong>. Te notificarán por correo electrónico cuando esté aprobado.</div>
+    </div>
+  </div>
+
+  <div class="step-card" data-id="14">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">14</span>
+      <span class="step-title">Asignar el paquete regulatorio y finalizar la compra</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <p>Una vez que Twilio apruebe tu paquete regulatorio (te avisará por correo), vuelves a comprar el número:</p>
+      <ul>
+        <li>Ve a <code>Phone Numbers</code> → <code>Manage</code> → <code>Buy a Number</code></li>
+        <li>Selecciona tu país → elige el número con ícono de teléfono 📞 → <code>Buy</code> → <code>Next</code></li>
+        <li>Selecciona <code>Individual</code> → <code>Next</code></li>
+        <li>Ahora aparecerá la opción de asignar tu paquete regulatorio → selecciónalo</li>
+        <li>Asigna también la dirección que ingresaste durante el registro</li>
+        <li>Haz clic en <code>Buy</code> para confirmar la compra</li>
+        <li>Ve a <code>Active Numbers</code> para verificar que el número quedó en tu cuenta ✅</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="step-card" data-id="15">
+    <div class="step-header">
+      <div class="check-box">
+        <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1" stroke="#0d0f14" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span class="step-num">15</span>
+      <span class="step-title">Vincular el número local a VAPI</span>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="step-body">
+      <p>El proceso es idéntico al del número de EE.UU. Necesitas los mismos 3 datos desde Twilio:</p>
+      <ul>
+        <li>En Twilio → <code>Account Dashboard</code> → copia el <strong>número local</strong>, el <strong>Account SID</strong> y el <strong>Auth Token</strong></li>
+        <li>Ve a <strong>VAPI</strong> → <code>Phone Numbers</code> → <code>Create Phone Number</code> → <code>Import from Twilio</code></li>
+        <li>Pega los 3 datos + escribe el nombre del responsable → haz clic en <code>Import from Twilio</code></li>
+        <li>Baja hasta <code>Inbound Settings</code> → selecciona tu <strong>agente de voz</strong></li>
+        <li>Haz clic en <code>Save</code></li>
+      </ul>
+      <div class="tip"><strong>🎉 ¡Listo!</strong> Tu número local está activo y conectado. Los clientes de tu país ya pueden llamar directamente a tu agente sin pasar por un número internacional.</div>
+    </div>
+  </div>
+
+  <!-- DONE BANNER -->
+  <div id="done-banner">
+    <div class="emoji">📞</div>
+    <h3>¡Número activo y agente conectado!</h3>
+    <p>Completaste los 15 pasos. Tu número de Twilio (internacional o local) está vinculado a VAPI y tu agente ya puede recibir llamadas reales.</p>
+  </div>
+
+  <button class="reset-btn">↺ Reiniciar progreso</button>
+
+</main>
+
+<script>
+  var TOTAL = 15;
+
+  function getState() {
+    try { var s = localStorage.getItem('twilio_progress'); return s ? JSON.parse(s) : {}; }
+    catch(e) { return {}; }
+  }
+
+  function saveState(state) {
+    try { localStorage.setItem('twilio_progress', JSON.stringify(state)); } catch(e) {}
+  }
+
+  function updateProgress() {
+    var state = getState();
+    var done = Object.keys(state).filter(function(k){ return state[k]; }).length;
+    var pct = Math.round((done / TOTAL) * 100);
+    document.getElementById('bar').style.width = pct + '%';
+    document.getElementById('pct').textContent = pct + '%';
+    document.getElementById('done-banner').style.display = (done === TOTAL) ? 'block' : 'none';
+  }
+
+  function restoreState() {
+    var state = getState();
+    document.querySelectorAll('.step-card').forEach(function(card) {
+      if (state[card.dataset.id]) {
+        card.classList.add('completed');
+        card.querySelector('.check-box').classList.add('checked');
+      }
+    });
+    updateProgress();
+  }
+
+  document.addEventListener('click', function(e) {
+    var box = e.target.closest('.check-box');
+    if (box) {
+      e.stopPropagation();
+      var card = box.closest('.step-card');
+      var id = card.dataset.id;
+      var state = getState();
+      var isChecked = box.classList.toggle('checked');
+      card.classList.toggle('completed', isChecked);
+      state[id] = isChecked;
+      saveState(state);
+      updateProgress();
+      return;
+    }
+
+    var header = e.target.closest('.step-header');
+    if (header) {
+      var card = header.closest('.step-card');
+      var isOpen = card.classList.contains('open');
+      document.querySelectorAll('.step-card.open').forEach(function(c) { c.classList.remove('open'); });
+      if (!isOpen) card.classList.add('open');
+      return;
+    }
+
+    if (e.target.closest('.reset-btn')) {
+      if (!confirm('¿Seguro que quieres reiniciar todo el progreso?')) return;
+      try { localStorage.removeItem('twilio_progress'); } catch(e) {}
+      document.querySelectorAll('.step-card').forEach(function(c) {
+        c.classList.remove('completed', 'open');
+        c.querySelector('.check-box').classList.remove('checked');
+      });
+      updateProgress();
+    }
+  });
+
+  restoreState();
+</script>
+</body>
+</html>
